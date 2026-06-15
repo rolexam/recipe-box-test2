@@ -279,6 +279,85 @@ test('POST /shopping-list with non-array recipeIds returns 400', async () => {
 });
 
 // ---------------------------------------------------------------------------
+// POST /shopping-list/export
+// ---------------------------------------------------------------------------
+
+test('POST /shopping-list/export returns CSV with header and aggregated rows', async () => {
+  const a = await createRecipe({
+    title: 'A',
+    servings: 1,
+    instructions: '',
+    ingredients: [{ name: 'Flour', quantity: 100, unit: 'g' }],
+  });
+  const b = await createRecipe({
+    title: 'B',
+    servings: 1,
+    instructions: '',
+    ingredients: [
+      { name: 'Flour', quantity: 50, unit: 'g' },
+      { name: 'Sugar', quantity: 20, unit: 'g' },
+    ],
+  });
+
+  const res = await request(app)
+    .post('/shopping-list/export')
+    .send({ recipeIds: [a.id, b.id] });
+
+  assert.equal(res.status, 200);
+  assert.match(res.headers['content-type'], /text\/csv/);
+  assert.match(
+    res.headers['content-disposition'],
+    /attachment; filename="shopping-list\.csv"/
+  );
+
+  const lines = res.text.split('\r\n');
+  assert.equal(lines[0], 'name,quantity,unit');
+  // Body sorted by name -> Flour, Sugar
+  assert.equal(lines[1], 'Flour,150,g');
+  assert.equal(lines[2], 'Sugar,20,g');
+  // Trailing CRLF per RFC 4180
+  assert.equal(lines[lines.length - 1], '');
+});
+
+test('POST /shopping-list/export quotes fields with commas or quotes', async () => {
+  const a = await createRecipe({
+    title: 'Quote test',
+    servings: 1,
+    instructions: '',
+    ingredients: [
+      { name: 'Salt, kosher', quantity: 5, unit: 'g' },
+      { name: 'Cheese "aged"', quantity: 30, unit: 'g' },
+    ],
+  });
+
+  const res = await request(app)
+    .post('/shopping-list/export')
+    .send({ recipeIds: [a.id] });
+
+  assert.equal(res.status, 200);
+  assert.ok(res.text.includes('"Salt, kosher",5,g'));
+  assert.ok(res.text.includes('"Cheese ""aged""",30,g'));
+});
+
+test('POST /shopping-list/export with non-array recipeIds returns 400', async () => {
+  const res = await request(app)
+    .post('/shopping-list/export')
+    .send({ recipeIds: 'nope' });
+
+  assert.equal(res.status, 400);
+  assert.equal(res.body.success, false);
+});
+
+test('POST /shopping-list/export with empty recipeIds returns header-only CSV', async () => {
+  const res = await request(app)
+    .post('/shopping-list/export')
+    .send({ recipeIds: [] });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.text, 'name,quantity,unit\r\n');
+});
+
+// ---------------------------------------------------------------------------
 // Unmatched routes
 // ---------------------------------------------------------------------------
 

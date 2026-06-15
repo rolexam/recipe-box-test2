@@ -20,6 +20,7 @@ const { createDb } = require('./db');
 const {
   scaleServings,
   buildShoppingList,
+  toShoppingListCsv,
   searchRecipesByIngredient,
 } = require('./logic');
 
@@ -271,16 +272,36 @@ function registerTagRoutes(app, db) {
  */
 function registerShoppingListRoutes(app, db) {
   app.post('/shopping-list', wrap((req, res) => {
-    const body = req.body;
-    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-      throw new HttpError(400, 'Request body must be an object.');
-    }
-    if (!Array.isArray(body.recipeIds)) {
-      throw new HttpError(400, 'recipeIds must be an array.');
-    }
-    const list = buildShoppingList(body.recipeIds, (id) => db.getRecipe(id));
+    const recipeIds = parseRecipeIdsBody(req.body);
+    const list = buildShoppingList(recipeIds, (id) => db.getRecipe(id));
     res.status(200).json(ok(list));
   }));
+
+  app.post('/shopping-list/export', wrap((req, res) => {
+    const recipeIds = parseRecipeIdsBody(req.body);
+    const list = buildShoppingList(recipeIds, (id) => db.getRecipe(id));
+    const csv = toShoppingListCsv(list);
+    res.status(200);
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', 'attachment; filename="shopping-list.csv"');
+    res.send(csv);
+  }));
+}
+
+/**
+ * Validate and extract `recipeIds` from a request body shared by the JSON and
+ * CSV-export shopping-list endpoints.
+ * @param {*} body
+ * @returns {Array<number|string>}
+ */
+function parseRecipeIdsBody(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new HttpError(400, 'Request body must be an object.');
+  }
+  if (!Array.isArray(body.recipeIds)) {
+    throw new HttpError(400, 'recipeIds must be an array.');
+  }
+  return body.recipeIds;
 }
 
 /**
