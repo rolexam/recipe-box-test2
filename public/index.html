@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recipe Search</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Recipe Search</h1>
+
+    <form id="search-form" class="search-form" role="search" autocomplete="off">
+      <label class="visually-hidden" for="ingredient-input">Search by ingredient</label>
+      <input
+        id="ingredient-input"
+        name="ingredient"
+        type="search"
+        class="search-input"
+        placeholder="Search by ingredient..."
+        aria-describedby="status"
+      />
+      <button type="submit" class="search-button">Search</button>
+    </form>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <ul id="results" class="results" aria-label="Search results"></ul>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
