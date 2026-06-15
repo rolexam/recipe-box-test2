@@ -145,6 +145,7 @@ function createApp(db) {
   app.use(express.static(path.join(__dirname, 'public')));
 
   registerRecipeRoutes(app, db);
+  registerTagRoutes(app, db);
   registerShoppingListRoutes(app, db);
   registerSearchRoutes(app, db);
 
@@ -167,7 +168,14 @@ function registerRecipeRoutes(app, db) {
   }));
 
   app.get('/recipes', wrap((req, res) => {
-    res.status(200).json(ok(db.listRecipes()));
+    const options = {};
+    if (req.query.tag !== undefined) {
+      if (typeof req.query.tag !== 'string' || req.query.tag.trim().length === 0) {
+        throw new HttpError(400, 'tag query parameter must be a non-empty string.');
+      }
+      options.tag = req.query.tag;
+    }
+    res.status(200).json(ok(db.listRecipes(options)));
   }));
 
   app.get('/recipes/:id', wrap((req, res) => {
@@ -199,6 +207,58 @@ function registerRecipeRoutes(app, db) {
     const deleted = db.deleteRecipe(parseId(req.params.id));
     if (!deleted) {
       throw new HttpError(404, 'Recipe not found.');
+    }
+    res.status(200).json(ok({ deleted: true }));
+  }));
+
+  app.put('/recipes/:id/tags', wrap((req, res) => {
+    const body = req.body;
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      throw new HttpError(400, 'Request body must be an object.');
+    }
+    const recipe = db.setRecipeTags(parseId(req.params.id), body.tagIds);
+    if (recipe === null) {
+      throw new HttpError(404, 'Recipe not found.');
+    }
+    res.status(200).json(ok(recipe));
+  }));
+}
+
+/**
+ * Register CRUD routes for /tags.
+ * @param {object} app
+ * @param {object} db
+ */
+function registerTagRoutes(app, db) {
+  app.post('/tags', wrap((req, res) => {
+    const tag = db.createTag(req.body);
+    res.status(201).json(ok(tag));
+  }));
+
+  app.get('/tags', wrap((req, res) => {
+    res.status(200).json(ok(db.listTags()));
+  }));
+
+  app.get('/tags/:id', wrap((req, res) => {
+    const tag = db.getTag(parseId(req.params.id));
+    if (tag === null) {
+      throw new HttpError(404, 'Tag not found.');
+    }
+    res.status(200).json(ok(tag));
+  }));
+
+  app.put('/tags/:id', wrap((req, res) => {
+    const tag = db.updateTag(parseId(req.params.id), req.body);
+    if (tag === null) {
+      throw new HttpError(404, 'Tag not found.');
+    }
+    res.status(200).json(ok(tag));
+  }));
+
+  app.delete('/tags/:id', wrap((req, res) => {
+    const deleted = db.deleteTag(parseId(req.params.id));
+    if (!deleted) {
+      throw new HttpError(404, 'Tag not found.');
     }
     res.status(200).json(ok({ deleted: true }));
   }));
@@ -296,7 +356,8 @@ function isValidationError(message) {
   return (
     message.includes('must be') ||
     message.includes('must have') ||
-    message.includes('received:')
+    message.includes('received:') ||
+    message.includes('does not exist')
   );
 }
 
